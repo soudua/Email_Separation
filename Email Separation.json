@@ -1,0 +1,261 @@
+{
+  "name": "Email Separation",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        176
+      ],
+      "id": "60fdafb6-a04e-4a22-a54e-d58a65665528",
+      "name": "Email Trigger (IMAP)",
+      "credentials": {
+        "imap": {
+          "id": "H2Mi1MPdUfjXoHa9",
+          "name": "IMAP_n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const subject = ($input.first().json.textPlain || \"\").toLowerCase();\nconst originalText = $input.first().json.textPlain || \"\";\nconst subjectemail = $input.first().json.subject || \"\";\nconst dateemail = $input.first().json.date || \"\";\nconst fromemail = $input.first().json.from || \"\";\nconst htmlemail = $input.first().json.textHtml || \"\";\n\nlet category = \"personal\"; \n\nif (\n  subject.includes(\"meeting\") ||\n  subject.includes(\"microsoft teams meeting\") ||\n  subject.includes(\"zoom meeting\") ||\n  subject.includes(\"google meet\") ||\n  subject.includes(\"invite\") ||\n  subject.includes(\"calendar\")\n) {\n  return [{ json: { category: \"meeting\" } }];\n} \nelse if (\n  subject.includes(\"noreply\") ||\n  subject.includes(\"newsletter\") ||\n  subject.includes(\"subscription\") ||\n  subject.includes(\"unsubscribe\")\n) {\n  return [{ json: { category: \"subscription\" } }];\n}\n// Return both category and original text\nreturn [{ json: { category: category, text: originalText, date: dateemail, subject: subjectemail, from: fromemail, html: htmlemail} }];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        176
+      ],
+      "id": "b3f17661-52ab-43aa-a2c7-43cfcd9f738b",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "meeting",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "452922a3-be89-42c3-b4c2-06127dff94f1"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Meeting"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "237e1649-f529-4d69-941d-177b76b7c78a",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "subscription",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Subscription"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d3fbff82-f19c-4c78-b4ba-aa335f554be0",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "personal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Personal"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        400,
+        160
+      ],
+      "id": "5f00d4d5-ffd3-40a5-837e-bdda922d48d2",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=From: {{ $json.from }}          Subject:{{ $json.subject }}\n\nContent:{{ $json.text }}\n\nDate:{{ $json.date }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        704,
+        16
+      ],
+      "id": "1c4104fc-1f1b-4606-a575-116ad8644b59",
+      "name": "Discord Meetings",
+      "webhookId": "6b3c86af-59c2-44b5-ad21-7b3f5f3fdd26",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "F9SpeqWaALuDn9yE",
+          "name": "Discord Webhook account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=From: {{ $json.from }}          Subject:{{ $json.subject }}\n\nContent:{{ $json.text }}\n\nDate:{{ $json.date }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        704,
+        176
+      ],
+      "id": "4c0e06db-8df4-4854-9eb7-8e3be2712d67",
+      "name": "Discord Subscription",
+      "webhookId": "6b3c86af-59c2-44b5-ad21-7b3f5f3fdd26",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "KWdw4OlyXJX2whO8",
+          "name": "Discord Webhook account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=From: {{ $json.from }}          Subject:{{ $json.subject }}\n\nContent:{{ $json.text }}\n\n\nDate:{{ $json.date }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        704,
+        336
+      ],
+      "id": "8ea1e011-f972-4805-b9ec-5dca8c08e1ce",
+      "name": "Discord Personal",
+      "webhookId": "6b3c86af-59c2-44b5-ad21-7b3f5f3fdd26",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "TusIMHAV4HwkQ1Jt",
+          "name": "Discord Webhook account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Email Trigger (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Discord Meetings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord Subscription",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord Personal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord Personal": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "53975451-81dc-40e6-9c89-5e2c34a38719",
+  "meta": {
+    "templateId": "self-building-ai-agent",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "724c8845368a5b70655ab3f1a28500778f791cb291d2e8027daa5618b55cf14a"
+  },
+  "id": "iocMDPjXUm1qZ012",
+  "tags": []
+}
